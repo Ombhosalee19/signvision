@@ -60,12 +60,13 @@ Open → **http://127.0.0.1:5000**
 
 ## 🎯 Train with Real Data (Production Accuracy)
 
-1. Download the [ASL Alphabet Dataset](https://www.kaggle.com/datasets/khansatehreem/asl-alphabet-dataset) from Kaggle
-2. Extract to `ml/data/asl_alphabet_train/` (should have A/ B/ ... Z/ subfolders)
-3. Run:
+1. Use the included `python ml/capture_data.py` script to generate a fully custom dataset for your hands!
+2. Run:
 ```bash
 python ml/train_model.py
 ```
+
+> **Note:** For privacy, the custom dataset of 5,000+ hand images is uploaded as a password-protected zip file (`custom_dataset_secure.zip`). To get the password to extract this dataset yourself, please send an email request to: **ombhosale2111@gmail.com**
 
 ---
 
