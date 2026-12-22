@@ -1,20 +1,10 @@
 /**
- * SignVision — Frontend Application Logic
+ * SignVision — Frontend Application Logic (v2 - Professional UI)
  * Features: Gesture polling, sentence builder, AI chat, TTS,
  *           keyboard shortcuts, suggestions, theme toggle, export
  */
 
 'use strict';
-
-// ─── SVG Gradient injection for ring fill ────────────────────────────────────
-document.querySelector('.conf-ring').insertAdjacentHTML('afterbegin', `
-  <defs>
-    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#a78bfa"/>
-      <stop offset="100%" stop-color="#22d3ee"/>
-    </linearGradient>
-  </defs>
-`);
 
 // ─── DOM refs ─────────────────────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
@@ -28,6 +18,7 @@ const statusLabel       = $('statusLabel');
 const confPct           = $('confPct');
 const confRing          = $('confRing');
 const holdBar           = $('holdBar');
+const holdStatus        = $('holdStatus');
 const detectedBadge     = $('detectedLetterBadge');
 const letterMain        = $('letterMain');
 const letterGlow        = $('letterGlow');
@@ -42,6 +33,8 @@ const themeIcon         = $('themeIcon');
 const aslModal          = $('aslModal');
 const viewASLBtn        = $('viewASLBtn');
 const closeModalBtn     = $('closeModalBtn');
+const customGesturesSection = $('customGesturesSection');
+const customGesturesGrid    = $('customGesturesGrid');
 
 // ─── State ────────────────────────────────────────────────────────────────────
 let pollInterval       = null;
@@ -51,16 +44,28 @@ let suggTimeout        = null;
 let lastAIResponse     = '';
 let speakingUtterance  = null;
 let refBarVisible      = true;
+let voiceSearchActive  = false;
+let lastImageWord      = '';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 42; // 263.9
 
 // ─── Utility: Toast notifications ────────────────────────────────────────────
 function showToast(msg, type = 'info', duration = 2800) {
+  const colors = {
+    info: 'bg-surface-container-high text-on-surface-variant border-primary/20',
+    success: 'bg-emerald-900/80 text-emerald-200 border-emerald-500/30',
+    error: 'bg-red-900/80 text-red-200 border-red-500/30'
+  };
   const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
+  toast.className = `toast px-4 py-3 rounded-xl ghost-border text-xs font-semibold ${colors[type] || colors.info}`;
   toast.textContent = msg;
   toastContainer.appendChild(toast);
-  setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateX(20px)'; toast.style.transition = 'all 0.3s'; setTimeout(() => toast.remove(), 300); }, duration);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(20px)';
+    toast.style.transition = 'all 0.3s';
+    setTimeout(() => toast.remove(), 300);
+  }, duration);
 }
 
 // ─── Utility: Fetch wrappers ──────────────────────────────────────────────────
@@ -76,12 +81,12 @@ async function checkHealth() {
   try {
     const data = await api('/health');
     if (data.status === 'ok') {
-      statusDot.className = 'status-dot active';
+      statusDot.className = 'w-2 h-2 rounded-full ' + (data.camera_active ? 'bg-emerald-500 animate-pulse' : 'bg-emerald-500');
       statusLabel.textContent = data.camera_active ? 'Live' : 'Ready';
-      if (!data.model_loaded) showToast('⚠ No model found. Run ml/create_demo_model.py', 'error', 6000);
+      if (!data.model_loaded) showToast('No model found. Run ml/create_demo_model.py', 'error', 6000);
     }
   } catch {
-    statusDot.className = 'status-dot error';
+    statusDot.className = 'w-2 h-2 bg-red-500 rounded-full';
     statusLabel.textContent = 'Offline';
   }
 }
@@ -92,8 +97,12 @@ startCamBtn.addEventListener('click', async () => {
     const data = await api('/start_camera', 'POST');
     if (data.status === 'started' || data.status === 'already_running') {
       activateCamera();
+    } else if (data.status === 'error') {
+      showToast(data.message || 'Could not start camera', 'error');
     }
-  } catch { showToast('Could not start camera', 'error'); }
+  } catch (err) { 
+    showToast('Could not reach server to start camera', 'error'); 
+  }
 });
 
 stopCamBtn.addEventListener('click', async () => {
@@ -104,27 +113,33 @@ stopCamBtn.addEventListener('click', async () => {
 function activateCamera() {
   videoFeed.src = '/video_feed';
   videoFeed.classList.remove('hidden');
-  cameraPlaceholder.style.display = 'none';
+  cameraPlaceholder.classList.add('hidden');
   camOverlayInfo.classList.remove('hidden');
+  camOverlayInfo.classList.add('flex');
   startCamBtn.disabled = true;
-  stopCamBtn.disabled  = false;
+  startCamBtn.classList.add('opacity-50', 'pointer-events-none');
+  stopCamBtn.disabled = false;
+  stopCamBtn.classList.remove('opacity-50');
   cameraRunning = true;
-  statusDot.className = 'status-dot active';
+  statusDot.className = 'w-2 h-2 bg-emerald-500 rounded-full animate-pulse';
   statusLabel.textContent = 'Live';
   startPolling();
-  showToast('🎥 Camera started — show your hand signs!', 'success');
+  showToast('Camera started — show your hand signs!', 'success');
 }
 
 function deactivateCamera() {
   videoFeed.src = '';
   videoFeed.classList.add('hidden');
-  cameraPlaceholder.style.display = '';
+  cameraPlaceholder.classList.remove('hidden');
   camOverlayInfo.classList.add('hidden');
+  camOverlayInfo.classList.remove('flex');
   startCamBtn.disabled = false;
-  stopCamBtn.disabled  = true;
+  startCamBtn.classList.remove('opacity-50', 'pointer-events-none');
+  stopCamBtn.disabled = true;
+  stopCamBtn.classList.add('opacity-50');
   cameraRunning = false;
   statusLabel.textContent = 'Stopped';
-  statusDot.className = 'status-dot';
+  statusDot.className = 'w-2 h-2 bg-gray-500 rounded-full';
   stopPolling();
   resetLetterDisplay();
 }
@@ -143,6 +158,13 @@ async function pollPrediction() {
   try {
     const data = await api('/get_prediction');
     updateGestureUI(data);
+    if (data.letter) highlightASLCard(data.letter);
+
+    // Only add letter to sentence when backend confirms via hold-to-confirm
+    if (data.confirmed_letter) {
+      updateSentence('add', data.confirmed_letter);
+      showToast(`Confirmed: ${data.confirmed_letter}`, 'success', 1500);
+    }
   } catch { /* silent fail */ }
 }
 
@@ -157,25 +179,41 @@ function updateGestureUI({ letter, confidence, hold_pct }) {
   // Ring colour based on confidence
   if (confidence > 0.75) confRing.style.stroke = '#34d399';
   else if (confidence > 0.55) confRing.style.stroke = '#fbbf24';
-  else confRing.style.stroke = '#a78bfa';
+  else confRing.style.stroke = '#c0c1ff';
 
   // Hold bar
   holdBar.style.width = (hold_pct * 100) + '%';
+  if (holdStatus) {
+    if (hold_pct >= 1) holdStatus.textContent = 'Confirmed!';
+    else if (hold_pct > 0) holdStatus.textContent = Math.round(hold_pct * 100) + '%';
+    else holdStatus.textContent = 'Waiting';
+  }
 
-  // Letter display
-  if (letter && letter !== lastLetter) {
-    lastLetter = letter;
+  // Letter display — shows what's currently detected (preview only, NOT added to sentence)
+  if (letter) {
     detectedBadge.textContent = letter;
     letterMain.textContent = letter;
-    letterGlow.style.opacity = '1';
-    letterMain.classList.add('pop');
     
-    // Auto-save: Automatically add confirmed letter to the sentence
-    updateSentence('add', letter);
-    showToast(`Added: ${letter}`, 'success', 1500);
+    // Scale font size dynamically to prevent text overflow
+    letterMain.classList.remove('text-7xl', 'text-5xl', 'text-3xl');
+    if (letter.length > 2) {
+      letterMain.classList.add('text-3xl');
+    } else if (letter.length === 2) {
+      letterMain.classList.add('text-5xl');
+    } else {
+      letterMain.classList.add('text-7xl');
+    }
 
-    setTimeout(() => { letterMain.classList.remove('pop'); letterGlow.style.opacity = '0'; }, 350);
-  } else if (!letter) {
+    if (letter !== lastLetter) {
+      lastLetter = letter;
+      if (letterGlow) letterGlow.style.opacity = '1';
+      letterMain.style.transform = 'scale(1.1)';
+      setTimeout(() => {
+        letterMain.style.transform = 'scale(1)';
+        if (letterGlow) letterGlow.style.opacity = '0';
+      }, 350);
+    }
+  } else {
     resetLetterDisplay();
   }
 }
@@ -187,6 +225,7 @@ function resetLetterDisplay() {
   confPct.textContent = '0%';
   confRing.style.strokeDashoffset = RING_CIRCUMFERENCE;
   holdBar.style.width = '0%';
+  if (holdStatus) holdStatus.textContent = 'Waiting';
 }
 
 // ─── Sentence Builder ─────────────────────────────────────────────────────────
@@ -194,15 +233,21 @@ async function updateSentence(action, letter = '') {
   const data = await api('/update_sentence', 'POST', { action, letter });
   renderSentence(data.sentence, data.word);
   fetchSuggestions(data.word);
+  
+  if (action === 'add' && letter) {
+    speak(letter);
+  } else if (action === 'space' && data.words && data.words.length > 0) {
+    const completedWord = data.words[data.words.length - 1];
+    speak(completedWord);
+  }
 }
 
 function renderSentence(sentence, word) {
   currentWord.textContent = word || '_';
   if (!sentence) {
-    sentenceDisplay.innerHTML = '<span class="sentence-placeholder">Your sentence will appear here...</span>';
+    sentenceDisplay.innerHTML = '<span class="text-on-surface-variant/30 text-lg">Your sentence will appear here...</span>';
   } else {
     sentenceDisplay.textContent = sentence;
-    sentenceDisplay.classList.add('active');
   }
 }
 
@@ -217,19 +262,18 @@ async function fetchSuggestions(partial) {
 
 function renderSuggestions(words) {
   suggestionsRow.innerHTML = words.map(w =>
-    `<button class="suggestion-chip" data-word="${w}">${w}</button>`
+    `<button class="px-4 py-2 bg-surface-container-high rounded-full ghost-border text-xs font-semibold text-on-surface-variant hover:border-primary/40 transition-all" data-word="${w}">${w}</button>`
   ).join('');
-  suggestionsRow.querySelectorAll('.suggestion-chip').forEach(chip => {
+  suggestionsRow.querySelectorAll('button').forEach(chip => {
     chip.addEventListener('click', () => applySuggestion(chip.dataset.word));
   });
 }
 
 async function applySuggestion(word) {
-  // Clear current word then add suggestion as space-completed word
   await api('/update_sentence', 'POST', { action: 'clear' });
   for (const ch of word) await api('/update_sentence', 'POST', { action: 'add', letter: ch });
   await updateSentence('space');
-  showToast(`✓ Added: ${word}`);
+  showToast(`Added: ${word}`, 'success');
 }
 
 // ─── Add current detected letter ─────────────────────────────────────────────
@@ -242,7 +286,11 @@ $('addLetterBtn').addEventListener('click', () => {
   }
 });
 
-$('spaceBtn').addEventListener('click', () => updateSentence('space'));
+$('spaceBtn').addEventListener('click', async () => {
+  const data = await api('/update_sentence', 'POST', { action: 'space' });
+  renderSentence(data.sentence, data.word);
+  fetchSuggestions(data.word);
+});
 $('backspaceBtn').addEventListener('click', () => updateSentence('backspace'));
 $('clearBtn').addEventListener('click', async () => {
   await updateSentence('clear');
@@ -256,7 +304,7 @@ $('autocorrectBtn').addEventListener('click', async () => {
   if (!sentence) { showToast('Nothing to correct', 'error'); return; }
   const data = await api('/autocorrect', 'POST', { text: sentence });
   renderSentence(data.corrected, '');
-  showToast('✦ Autocorrected!', 'success');
+  showToast('Autocorrected!', 'success');
 });
 
 // ─── Submit to AI ─────────────────────────────────────────────────────────────
@@ -266,85 +314,169 @@ async function submitToAI() {
   const sentence = sentenceDisplay.textContent.replace('Your sentence will appear here...', '').trim();
   if (!sentence) { showToast('Build a sentence first!', 'error'); return; }
 
+  showToast('Sending message...', 'success', 1800);
+
   // Clear welcome
-  const welcome = chatMessages.querySelector('.chat-welcome');
+  const welcome = $('chatWelcome');
   if (welcome) welcome.remove();
 
   appendBubble('user', sentence);
   typingIndicator.classList.remove('hidden');
+  typingIndicator.classList.add('flex');
   chatMessages.scrollTop = chatMessages.scrollHeight;
 
   $('submitBtn').disabled = true;
+  $('submitBtn').classList.add('opacity-50');
 
   try {
     const data = await api('/ai_response', 'POST', { message: sentence });
     typingIndicator.classList.add('hidden');
+    typingIndicator.classList.remove('flex');
 
     if (data.response) {
       appendBubble('ai', data.response);
       lastAIResponse = data.response;
+      speak(data.response);
     } else if (data.error) {
-      appendBubble('ai', `⚠ ${data.error}`);
+      appendBubble('ai', `Error: ${data.error}`);
     }
   } catch (e) {
     typingIndicator.classList.add('hidden');
-    appendBubble('ai', '⚠ Connection error. Is the server running?');
+    typingIndicator.classList.remove('flex');
+    appendBubble('ai', 'Connection error. Is the server running?');
   }
 
   $('submitBtn').disabled = false;
+  $('submitBtn').classList.remove('opacity-50');
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
 function appendBubble(role, text) {
   const wrap = document.createElement('div');
-  const label = document.createElement('div');
-  const bubble = document.createElement('div');
+  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  label.className = `bubble-label ${role === 'user' ? 'user-lbl' : 'ai-lbl'}`;
-  label.textContent = role === 'user' ? '🤟 You (ASL)' : '🤖 SignVision AI';
-  bubble.className = `chat-bubble ${role}`;
-  bubble.textContent = text;
+  if (role === 'user') {
+    wrap.className = 'flex flex-col items-end gap-2 ml-auto max-w-[85%]';
+    wrap.innerHTML = `
+      <div class="indigo-gradient p-4 rounded-2xl rounded-br-none shadow-lg shadow-primary/10">
+        <p class="text-sm leading-relaxed text-on-primary">${escapeHtml(text)}</p>
+      </div>
+      <span class="text-[9px] font-bold text-primary/50 uppercase tracking-widest px-1">You (ASL) &bull; ${time}</span>
+    `;
+  } else {
+    wrap.className = 'flex flex-col items-start gap-2 max-w-[85%]';
+    wrap.innerHTML = `
+      <div class="bg-surface-container-low p-4 rounded-2xl rounded-bl-none ghost-border">
+        <p class="text-sm leading-relaxed text-on-surface-variant">${escapeHtml(text)}</p>
+      </div>
+      <span class="text-[9px] font-bold text-on-surface-variant/30 uppercase tracking-widest px-1">SignVision AI &bull; ${time}</span>
+    `;
+  }
 
-  wrap.appendChild(label);
-  wrap.appendChild(bubble);
   chatMessages.appendChild(wrap);
   chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }
 
 // ─── Clear chat ───────────────────────────────────────────────────────────────
 $('clearChatBtn').addEventListener('click', async () => {
   await api('/clear_history', 'POST');
   chatMessages.innerHTML = `
-    <div class="chat-welcome">
-      <div class="welcome-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
-      <h3>SignVision AI</h3>
-      <p>Sign your message, build your sentence below, then press <strong>Submit &amp; Ask AI</strong>.</p>
+    <div class="flex flex-col items-start gap-2 max-w-[85%]" id="chatWelcome">
+      <div class="bg-surface-container-low p-4 rounded-2xl rounded-bl-none ghost-border">
+        <p class="text-sm leading-relaxed text-on-surface-variant">
+          Hello! I'm <strong class="text-primary">SignVision AI</strong>. Sign your message, build your sentence, then press <strong>Submit &amp; Ask AI</strong> to chat with me.
+        </p>
+      </div>
+      <span class="text-[9px] font-bold text-on-surface-variant/30 uppercase tracking-widest px-1">SignVision AI</span>
     </div>`;
   lastAIResponse = '';
   showToast('Chat cleared');
 });
 
 // ─── Text-to-Speech ───────────────────────────────────────────────────────────
-$('ttsBtn').addEventListener('click', () => {
-  if (!('speechSynthesis' in window)) { showToast('TTS not supported in this browser', 'error'); return; }
-  if (!lastAIResponse) { showToast('No AI response to speak yet', 'error'); return; }
-
+function speak(text) {
+  if (!window.speechSynthesis) return;
   window.speechSynthesis.cancel();
-  const utt = new SpeechSynthesisUtterance(lastAIResponse);
-  utt.rate = 0.95; utt.pitch = 1;
-  utt.onstart  = () => $('ttsBtn').classList.add('speaking');
-  utt.onend    = () => $('ttsBtn').classList.remove('speaking');
-  utt.onerror  = () => $('ttsBtn').classList.remove('speaking');
-  window.speechSynthesis.speak(utt);
-  speakingUtterance = utt;
-});
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.rate = 1.0;
+  utterance.pitch = 1.0;
+  window.speechSynthesis.speak(utterance);
+}
+
+// ─── Feature 2: Emergency Quick Phrases ───────────────────────────────────────
+const QUICK_PHRASES = [
+  { emoji: '🆘', text: 'I need help', color: 'red' },
+  { emoji: '🏥', text: 'Call a doctor', color: 'red' },
+  { emoji: '🔇', text: 'I am Deaf', color: 'blue' },
+  { emoji: '✍️', text: 'Please write it down', color: 'blue' },
+  { emoji: '📍', text: 'Where is the bathroom?', color: 'gray' },
+  { emoji: '🙏', text: 'Thank you', color: 'gray' },
+  { emoji: '❌', text: 'No, I do not understand', color: 'orange' },
+  { emoji: '✅', text: 'Yes, I understand', color: 'green' },
+  { emoji: '📞', text: 'Please call someone for me', color: 'orange' },
+  { emoji: '⚠️', text: 'This is an emergency', color: 'red' },
+  { emoji: '😷', text: 'I am in pain', color: 'red' },
+  { emoji: '🏠', text: 'I want to go home', color: 'gray' },
+];
+
+function sendQuickPhrase(phraseText) {
+  showToast(`Selected phrase: "${phraseText}"`, 'success', 1800);
+
+  // Also add it to chat as a user message
+  const welcome = $('chatWelcome');
+  if (welcome) welcome.remove();
+  appendBubble('user', `⚡ ${phraseText}`);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+
+  // Close modal
+  $('quickPhrasesModal').style.display = 'none';
+
+  // Send to AI for a reply
+  api('/ai_response', 'POST', { message: phraseText }).then(data => {
+    if (data.response) {
+      appendBubble('ai', data.response);
+      lastAIResponse = data.response;
+      speak(data.response);
+    }
+  }).catch(() => {});
+}
+
+function buildQuickPhrases() {
+  const grid = $('quickPhrasesGrid');
+  if (!grid) return;
+  const colorMap = {
+    red: 'border-red-500/40 hover:bg-red-900/20 text-red-300',
+    blue: 'border-blue-500/40 hover:bg-blue-900/20 text-blue-300',
+    green: 'border-emerald-500/40 hover:bg-emerald-900/20 text-emerald-300',
+    orange: 'border-orange-500/40 hover:bg-orange-900/20 text-orange-300',
+    gray: 'border-outline-variant/30 hover:bg-surface-container-high text-on-surface-variant',
+  };
+  grid.innerHTML = QUICK_PHRASES.map(p => `
+    <button onclick="sendQuickPhrase('${p.text.replace(/'/g, "&apos;")}')"
+      class="flex items-center gap-3 p-3 rounded-xl border bg-surface-container-low transition-all active:scale-95 text-left ${colorMap[p.color]}">
+      <span class="text-2xl">${p.emoji}</span>
+      <span class="text-sm font-semibold leading-snug">${p.text}</span>
+    </button>
+  `).join('');
+}
+
+// Image search and voice search features removed
 
 // ─── Theme Toggle ─────────────────────────────────────────────────────────────
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  themeIcon.innerHTML = theme === 'dark'
-    ? '<path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>'
-    : '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+  if (theme === 'light') {
+    document.documentElement.classList.remove('dark');
+  } else {
+    document.documentElement.classList.add('dark');
+  }
+  themeIcon.textContent = theme === 'dark' ? 'dark_mode' : 'light_mode';
   localStorage.setItem('sv_theme', theme);
 }
 
@@ -353,65 +485,119 @@ themeToggle.addEventListener('click', () => {
   applyTheme(curr === 'dark' ? 'light' : 'dark');
 });
 
-// ─── ASL Reference Letters ────────────────────────────────────────────────────
+// ─── ASL Reference Letters & Words ────────────────────────────────────────────
 function buildASLBar() {
   const container = $('aslLetters');
-  const hints = { A:'fist',B:'flat',C:'curve',D:'index',E:'curl',F:'three',G:'point',H:'two',
-    I:'pinky',J:'curve',K:'two-up',L:'L-shape',M:'tuck',N:'tuck2',O:'circle',P:'point-dn',
-    Q:'hang',R:'cross',S:'fist2',T:'thumb',U:'two-up',V:'peace',W:'three-up',X:'hook',Y:'hang2',Z:'trace' };
   'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(ch => {
-    const card = document.createElement('div');
-    card.className = 'asl-letter-card';
-    card.dataset.letter = ch;
-    card.innerHTML = `<span class="asl-char">${ch}</span><span class="asl-hint">${hints[ch] || ''}</span>`;
-    card.addEventListener('click', () => {
-      document.querySelectorAll('.asl-letter-card').forEach(c => c.classList.remove('active'));
-      card.classList.add('active');
-      // Manually add this letter to sentence
+    const btn = document.createElement('button');
+    btn.className = 'w-8 h-8 flex items-center justify-center rounded-md bg-surface-container ghost-border text-on-surface-variant/60 text-xs font-bold hover:border-primary/40 hover:text-primary transition-all';
+    btn.dataset.letter = ch;
+    btn.textContent = ch;
+    btn.addEventListener('click', () => {
+      // Highlight in letters
+      container.querySelectorAll('button').forEach(b => {
+        b.classList.remove('bg-surface-container-high', 'border-primary/30', 'text-primary');
+      });
+      // Clear highlights in words
+      const wordsContainer = $('aslWords');
+      if (wordsContainer) {
+        wordsContainer.querySelectorAll('button').forEach(b => {
+          b.classList.remove('bg-surface-container-high', 'border-primary/30', 'text-primary');
+        });
+      }
+      btn.classList.add('bg-surface-container-high', 'border-primary/30', 'text-primary');
+      // Add letter
       updateSentence('add', ch);
-      showToast(`Added: ${ch}`);
+      showToast(`Added: ${ch}`, 'success', 1200);
     });
-    container.appendChild(card);
+    container.appendChild(btn);
   });
 }
 
-// ─── Highlight active ASL letter when detected ────────────────────────────────
-function highlightASLCard(letter) {
-  document.querySelectorAll('.asl-letter-card').forEach(c => c.classList.remove('active'));
-  if (letter) {
-    const card = document.querySelector(`.asl-letter-card[data-letter="${letter}"]`);
-    if (card) card.classList.add('active');
-  }
+function buildASLWordsBar() {
+  const container = $('aslWords');
+  if (!container) return;
+  ['OK', 'WAIT', 'NO'].forEach(word => {
+    const btn = document.createElement('button');
+    btn.className = 'px-3 h-8 flex items-center justify-center rounded-md bg-surface-container ghost-border text-on-surface-variant/60 text-xs font-bold hover:border-primary/40 hover:text-primary transition-all whitespace-nowrap';
+    btn.dataset.word = word;
+    btn.textContent = word;
+    btn.addEventListener('click', async () => {
+      // Highlight this word button
+      container.querySelectorAll('button').forEach(b => {
+        b.classList.remove('bg-surface-container-high', 'border-primary/30', 'text-primary');
+      });
+      // Clear highlights in letters
+      const letterContainer = $('aslLetters');
+      if (letterContainer) {
+        letterContainer.querySelectorAll('button').forEach(b => {
+          b.classList.remove('bg-surface-container-high', 'border-primary/30', 'text-primary');
+        });
+      }
+      btn.classList.add('bg-surface-container-high', 'border-primary/30', 'text-primary');
+
+      // Add the word to the sentence
+      const currentWordText = $('currentWord').textContent.trim();
+      if (currentWordText !== '_' && currentWordText !== '') {
+        await updateSentence('space');
+      }
+      for (const ch of word) {
+        await api('/update_sentence', 'POST', { action: 'add', letter: ch });
+      }
+      await updateSentence('space');
+    });
+    container.appendChild(btn);
+  });
 }
 
-// Update polling to also highlight ASL card
-const _origPoll = pollPrediction;
-async function pollPrediction() {
-  try {
-    const data = await api('/get_prediction');
-    updateGestureUI(data);
-    if (data.letter) highlightASLCard(data.letter);
-  } catch {}
+// ─── Highlight active ASL card when detected ─────────────────────────────────
+function highlightASLCard(value) {
+  // Clear highlights in letters
+  const lettersContainer = $('aslLetters');
+  lettersContainer.querySelectorAll('button').forEach(b => {
+    b.classList.remove('bg-surface-container-high', 'border-primary/30', 'text-primary');
+  });
+  
+  // Clear highlights in words
+  const wordsContainer = $('aslWords');
+  if (wordsContainer) {
+    wordsContainer.querySelectorAll('button').forEach(b => {
+      b.classList.remove('bg-surface-container-high', 'border-primary/30', 'text-primary');
+    });
+  }
+
+  if (!value) return;
+
+  if (value.length === 1) {
+    // It's a letter
+    const btn = lettersContainer.querySelector(`button[data-letter="${value}"]`);
+    if (btn) btn.classList.add('bg-surface-container-high', 'border-primary/30', 'text-primary');
+  } else if (wordsContainer) {
+    // It's a word
+    const btn = wordsContainer.querySelector(`button[data-word="${value}"]`);
+    if (btn) btn.classList.add('bg-surface-container-high', 'border-primary/30', 'text-primary');
+  }
 }
 
 // ─── Toggle reference bar ─────────────────────────────────────────────────────
 $('toggleRefBtn').addEventListener('click', () => {
-  const bar = $('aslLetters');
+  const barContents = $('refBarContents');
   refBarVisible = !refBarVisible;
-  bar.style.display = refBarVisible ? '' : 'none';
+  barContents.style.display = refBarVisible ? '' : 'none';
   $('toggleRefBtn').textContent = refBarVisible ? 'Hide' : 'Show';
 });
 
 // ─── Export conversation ──────────────────────────────────────────────────────
 $('exportBtn').addEventListener('click', () => {
-  const bubbles = chatMessages.querySelectorAll('.chat-bubble');
-  if (!bubbles.length) { showToast('No conversation to export', 'error'); return; }
+  const bubbles = chatMessages.querySelectorAll('p');
+  if (bubbles.length <= 1) { showToast('No conversation to export', 'error'); return; }
 
   let text = 'SignVision — AI Conversation Export\n';
   text += '='.repeat(40) + '\n\n';
-  chatMessages.querySelectorAll('[class^="bubble-label"]').forEach((lbl, i) => {
-    const bubble = chatMessages.querySelectorAll('.chat-bubble')[i];
-    if (bubble) text += `[${lbl.textContent}]\n${bubble.textContent}\n\n`;
+  chatMessages.querySelectorAll('.flex.flex-col').forEach(msg => {
+    const label = msg.querySelector('span:last-child');
+    const bubble = msg.querySelector('p');
+    if (label && bubble) text += `[${label.textContent}]\n${bubble.textContent}\n\n`;
   });
 
   const blob = new Blob([text], { type: 'text/plain' });
@@ -419,15 +605,54 @@ $('exportBtn').addEventListener('click', () => {
   const a    = document.createElement('a');
   a.href = url; a.download = 'signvision_conversation.txt';
   a.click(); URL.revokeObjectURL(url);
-  showToast('💾 Conversation exported!', 'success');
+  showToast('Conversation exported!', 'success');
 });
 
 // ─── Modal Controls ───────────────────────────────────────────────────────────
 if (viewASLBtn && closeModalBtn && aslModal) {
-  viewASLBtn.addEventListener('click', () => aslModal.classList.remove('hidden'));
-  closeModalBtn.addEventListener('click', () => aslModal.classList.add('hidden'));
+  viewASLBtn.addEventListener('click', async () => {
+    aslModal.style.display = 'flex';
+    
+    // Refresh the custom gestures grid dynamically
+    if (customGesturesSection && customGesturesGrid) {
+      try {
+        const data = await api('/custom_gestures_list');
+        if (data && data.customs && data.customs.length > 0) {
+          customGesturesGrid.innerHTML = '';
+          data.customs.forEach(letter => {
+            const card = document.createElement('div');
+            card.className = 'text-center font-bold border border-outline-variant/20 rounded-xl p-3 bg-surface-container-high hover:border-primary/40 transition-all duration-300';
+            
+            const title = document.createElement('p');
+            title.className = 'text-primary text-base font-extrabold mb-2';
+            title.textContent = `Letter ${letter}`;
+            
+            const img = document.createElement('img');
+            img.className = 'w-full aspect-square object-cover rounded-lg border border-outline-variant/10 shadow-md';
+            img.src = `/custom_gesture_image/${letter}?t=${Date.now()}`;
+            img.alt = `Custom ASL ${letter}`;
+            
+            card.appendChild(title);
+            card.appendChild(img);
+            customGesturesGrid.appendChild(card);
+          });
+          customGesturesSection.style.display = 'block';
+        } else {
+          customGesturesSection.style.display = 'none';
+        }
+      } catch (err) {
+        console.error('Error fetching custom gestures:', err);
+        customGesturesSection.style.display = 'none';
+      }
+    }
+  });
+  closeModalBtn.addEventListener('click', () => {
+    aslModal.style.display = 'none';
+  });
   aslModal.addEventListener('click', (e) => {
-    if (e.target === aslModal) aslModal.classList.add('hidden');
+    if (e.target === aslModal) {
+      aslModal.style.display = 'none';
+    }
   });
 }
 
@@ -452,12 +677,6 @@ document.addEventListener('keydown', e => {
   }
 });
 
-// ─── Camera button controls ───────────────────────────────────────────────────
-const cameraControls = document.querySelector('.camera-controls');
-if (cameraControls) {
-  cameraControls.querySelectorAll('.btn').forEach(btn => btn.setAttribute('id', btn.id || ''));
-}
-
 // ─── Initialise ───────────────────────────────────────────────────────────────
 (function init() {
   // Apply saved theme
@@ -466,11 +685,15 @@ if (cameraControls) {
 
   // Build ASL bar
   buildASLBar();
+  buildASLWordsBar();
+
+  // Build quick phrases
+  buildQuickPhrases();
 
   // Health check
   checkHealth();
   setInterval(checkHealth, 15000);
 
-  // Keyboard hint tooltip
-  showToast('⌨ Tip: Spacebar = space, ← = backspace, Enter = submit', 'info', 4000);
+  // Keyboard shortcut hints
+  showToast('Tip: Spacebar = space, Backspace = delete, Enter = submit', 'info', 4000);
 })();

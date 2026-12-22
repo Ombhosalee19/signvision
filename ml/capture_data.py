@@ -50,7 +50,7 @@ def capture_dataset():
         count = 0
         quit_all = False
         
-        print(f"\n→ Ready for letter: {label}")
+        print(f"\n-> Ready for letter: {label}")
         
         while count < SAMPLES_PER_CLASS:
             ret, frame = cap.read()
@@ -105,7 +105,7 @@ def capture_dataset():
             break
             
         if count == SAMPLES_PER_CLASS:
-            print(f"✓ Capture complete for {label}!")
+            print(f"[OK] Capture complete for {label}!")
             # Brief pause before switching letters
             cv2.putText(display_frame, "Done!", (20, 130), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
             cv2.imshow("SignVision Capture", display_frame)
@@ -117,7 +117,7 @@ def capture_dataset():
     
     print("\nStarting automatic training process now...")
     import subprocess
-    subprocess.run(["python", "ml/train_model.py"])
+    subprocess.run(["python", "ml/train_model_v2.py"])
 
 if __name__ == "__main__":
     capture_dataset()

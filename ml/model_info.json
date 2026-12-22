@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "n_features": 67,
+  "model_name": "KNN (K=5)",
+  "test_accuracy": 100.0,
+  "train_samples": 16640,
+  "test_samples": 4160,
+  "augmentation": 3
+}

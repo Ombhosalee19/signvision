@@ -16,3 +16,6 @@ venv.bak/
 
 # Project specifics
 ml/data/
+
+scratch/
+

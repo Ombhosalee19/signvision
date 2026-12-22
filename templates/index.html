@@ -1,282 +1,415 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html class="dark" lang="en" data-theme="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SignVision — AI-Powered ASL Translator</title>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <title>SignVision | AI-Powered ASL Translator</title>
   <meta name="description" content="Real-time AI-powered American Sign Language (ASL) translator using computer vision and DeepSeek AI." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    .indigo-gradient { background: linear-gradient(135deg, #c0c1ff 0%, #8083ff 100%); }
+    .ghost-border { border: 1px solid rgba(70, 69, 84, 0.15); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Typing cursor blink */
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+    .cursor-blink { animation: blink 1s step-end infinite; }
+
+    /* Typing indicator dots */
+    @keyframes dotPulse { 0%,80%,100%{transform:scale(0.6);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+    .typing-dot { width:6px; height:6px; border-radius:50%; background:#c0c1ff; display:inline-block; }
+    .typing-dot:nth-child(1) { animation: dotPulse 1.4s 0s infinite; }
+    .typing-dot:nth-child(2) { animation: dotPulse 1.4s 0.2s infinite; }
+    .typing-dot:nth-child(3) { animation: dotPulse 1.4s 0.4s infinite; }
+
+    /* Toast */
+    .toast { animation: slideIn 0.3s ease-out; }
+    @keyframes slideIn { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+    /* Light theme overrides */
+    html[data-theme="light"] body { background: #f5f5f7; color: #1a1a2e; }
+    html[data-theme="light"] .bg-surface { background: #f5f5f7 !important; }
+    html[data-theme="light"] .bg-surface-container-lowest { background: #ffffff !important; }
+    html[data-theme="light"] .bg-surface-container-low { background: #f0f0f5 !important; }
+    html[data-theme="light"] .bg-surface-container { background: #e8e8f0 !important; }
+    html[data-theme="light"] .bg-surface-container-high { background: #e0e0ea !important; }
+    html[data-theme="light"] .bg-surface-dim { background: #eaeaef !important; }
+    html[data-theme="light"] .text-on-surface { color: #1a1a2e !important; }
+    html[data-theme="light"] .text-on-surface-variant { color: #44435a !important; }
+    html[data-theme="light"] header { background: #ffffff !important; border-color: rgba(0,0,0,0.08) !important; }
+    html[data-theme="light"] footer { background: #ffffff !important; border-color: rgba(0,0,0,0.08) !important; }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "outline-variant": "#464554",
+            "tertiary": "#ffb783",
+            "on-surface-variant": "#c7c4d7",
+            "surface-container": "#1f1f24",
+            "surface-tint": "#c0c1ff",
+            "surface-bright": "#39393e",
+            "surface-dim": "#131318",
+            "on-background": "#e4e1e9",
+            "surface-container-high": "#2a292f",
+            "outline": "#908fa0",
+            "surface-container-low": "#1b1b20",
+            "surface": "#131318",
+            "surface-container-lowest": "#0e0e13",
+            "on-surface": "#e4e1e9",
+            "on-primary": "#1000a9",
+            "primary-container": "#8083ff",
+            "secondary-container": "#42447b",
+            "primary": "#c0c1ff",
+            "secondary": "#c0c1ff"
+          },
+          borderRadius: {
+            DEFAULT: "0.125rem",
+            lg: "0.25rem",
+            xl: "0.5rem",
+            full: "0.75rem"
+          }
+        }
+      }
+    }
+  </script>
 </head>
-<body>
+<body class="bg-surface text-on-surface min-h-screen flex flex-col overflow-hidden">
 
-<!-- ─── HEADER ────────────────────────────────────────────────────────────── -->
-<header class="app-header">
-  <div class="header-left">
-    <div class="logo-mark">
-      <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-        <defs>
-          <linearGradient id="logoGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#a78bfa"/>
-            <stop offset="100%" stop-color="#22d3ee"/>
-          </linearGradient>
-        </defs>
-        <path d="M16 2L6 8v16l10 6 10-6V8z" fill="none" stroke="url(#logoGrad)" stroke-width="2"/>
-        <path d="M10 14l4 4 8-8" stroke="url(#logoGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+<!-- ─── HEADER ─────────────────────────────────────────────────────────── -->
+<header class="bg-[#131318] text-[#c0c1ff] font-sans text-sm font-medium tracking-tight w-full border-b border-[#464554]/15">
+  <div class="flex justify-between items-center h-16 px-8 w-full max-w-[1920px] mx-auto">
+    <div class="flex items-center gap-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 indigo-gradient rounded-lg flex items-center justify-center shadow-lg shadow-primary/10 relative">
+          <span class="material-symbols-outlined text-on-primary" style="font-variation-settings: 'FILL' 1;">pentagon</span>
+          <span class="absolute material-symbols-outlined text-xs text-on-primary" style="font-variation-settings: 'wght' 800;">check</span>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold tracking-tighter text-[#c0c1ff]">SignVision</h1>
+          <p class="text-[10px] uppercase tracking-[0.2em] text-on-surface-variant/60 font-bold leading-none">AI-Powered ASL Translator</p>
+        </div>
+      </div>
+      <div class="hidden md:flex items-center gap-1 bg-surface-container-low px-3 py-1.5 rounded-full ghost-border" id="statusPill">
+        <span class="w-2 h-2 bg-gray-500 rounded-full" id="statusDot"></span>
+        <span class="text-[10px] font-bold uppercase tracking-wider ml-1 text-on-surface-variant" id="statusLabel">Offline</span>
+      </div>
     </div>
-    <div>
-      <h1 class="logo-text">SignVision</h1>
-      <span class="logo-sub">AI-Powered ASL Translator</span>
+    <div class="flex items-center gap-4">
+      <span class="bg-surface-container-high px-2 py-0.5 rounded text-[10px] font-bold text-primary tracking-widest border border-primary/20">V2.0</span>
+      <div class="flex items-center gap-2">
+        <!-- SOS / Emergency Phrases Button -->
+        <button class="flex items-center gap-1.5 px-3 py-1.5 bg-red-900/30 border border-red-500/40 rounded-lg text-red-400 text-[10px] font-bold uppercase tracking-wider hover:bg-red-900/50 transition-all" id="sosBtn" onclick="document.getElementById('quickPhrasesModal').style.display='flex'" title="Emergency Quick Phrases">
+          <span class="material-symbols-outlined text-base" style="font-variation-settings:'FILL' 1">emergency</span>
+          SOS
+        </button>
+        <button class="p-2 hover:bg-[#2a292f] rounded-lg transition-all text-[#e4e1e9]/60 hover:text-[#c0c1ff]" id="themeToggle" title="Toggle theme">
+          <span class="material-symbols-outlined" id="themeIcon">dark_mode</span>
+        </button>
+        <button class="p-2 hover:bg-[#2a292f] rounded-lg transition-all text-[#e4e1e9]/60 hover:text-[#c0c1ff]" id="exportBtn" title="Export chat">
+          <span class="material-symbols-outlined">export_notes</span>
+        </button>
+      </div>
     </div>
-  </div>
-
-  <nav class="header-center">
-    <div class="status-pill" id="statusPill">
-      <span class="status-dot" id="statusDot"></span>
-      <span id="statusLabel">Offline</span>
-    </div>
-  </nav>
-
-  <div class="header-right">
-    <button class="icon-btn" id="themeToggle" title="Toggle theme" aria-label="Toggle theme">
-      <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
-      </svg>
-    </button>
-    <button class="icon-btn" id="exportBtn" title="Export conversation" aria-label="Export chat">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
-      </svg>
-    </button>
-    <div class="version-badge">v2.0</div>
   </div>
 </header>
 
-<!-- ─── MAIN LAYOUT ────────────────────────────────────────────────────────── -->
-<main class="app-main">
+<!-- ─── MAIN LAYOUT ────────────────────────────────────────────────────── -->
+<main class="flex-1 flex overflow-hidden">
 
-  <!-- ─── LEFT PANEL: Camera ──────────────────────────────────────────── -->
-  <section class="panel panel-camera" id="cameraPanel">
-    <div class="panel-header">
-      <span class="panel-title">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M23 7l-7 5 7 5V7zM1 5h15a2 2 0 012 2v10a2 2 0 01-2 2H1z"/>
-        </svg>
-        Live Camera
-      </span>
-      <div class="camera-controls">
-        <button class="btn btn-ghost btn-sm" id="viewASLBtn" title="View ASL Hand Signs Chart">
-          <span class="btn-icon">✋</span> Learn ASL
-        </button>
-        <button class="btn btn-primary btn-sm" id="startCamBtn">
-          <span class="btn-icon">▶</span> Start
-        </button>
-        <button class="btn btn-ghost btn-sm" id="stopCamBtn" disabled>
-          <span class="btn-icon">■</span> Stop
-        </button>
-      </div>
-    </div>
-
-    <div class="camera-viewport">
-      <img id="videoFeed" src="" alt="Camera feed" class="video-stream hidden" />
-      <div class="camera-placeholder" id="cameraPlaceholder">
-        <div class="placeholder-icon">
-          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M23 7l-7 5 7 5V7zM1 5h15a2 2 0 012 2v10a2 2 0 01-2 2H1z"/>
-          </svg>
+  <!-- ─── LEFT COLUMN: Live Camera ─────────────────────────────────────── -->
+  <section class="w-[400px] border-r border-outline-variant/15 flex flex-col bg-surface-container-lowest" id="cameraPanel">
+    <div class="p-6 flex flex-col gap-4 h-full">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-primary">videocam</span>
+          <h2 class="text-sm font-semibold uppercase tracking-widest text-on-surface-variant">Live Camera</h2>
         </div>
-        <p>Click <strong>Start</strong> to activate your webcam</p>
-        <p class="hint">Allow camera access when prompted</p>
+        <button class="text-[10px] font-bold uppercase tracking-wider text-primary/60 hover:text-primary transition-colors" id="viewASLBtn">ASL Guide</button>
       </div>
-      <!-- Overlay info -->
-      <div class="cam-overlay-info hidden" id="camOverlayInfo">
-        <span class="rec-dot"></span> LIVE
-      </div>
-    </div>
 
-    <!-- Confidence Ring -->
-    <div class="confidence-display">
-      <div class="conf-ring-wrap">
-        <svg class="conf-ring" viewBox="0 0 100 100" width="80" height="80">
-          <circle class="ring-track" cx="50" cy="50" r="42" />
-          <circle class="ring-fill" id="confRing" cx="50" cy="50" r="42"
-            stroke-dasharray="264" stroke-dashoffset="264"/>
-        </svg>
-        <div class="ring-inner">
-          <span class="ring-pct" id="confPct">0%</span>
-          <span class="ring-lbl">conf</span>
-        </div>
-      </div>
-      <div class="conf-meta">
-        <div class="detected-letter-badge" id="detectedLetterBadge">—</div>
-        <div class="hold-bar-wrap">
-          <div class="hold-bar-track">
-            <div class="hold-bar-fill" id="holdBar" style="width:0%"></div>
+      <!-- Camera Viewport -->
+      <div class="relative aspect-video bg-surface-dim rounded-xl overflow-hidden ghost-border group">
+        <img id="videoFeed" src="" alt="Camera feed" class="w-full h-full object-cover hidden" />
+        <div class="absolute inset-0 flex flex-col items-center justify-center gap-4" id="cameraPlaceholder">
+          <div class="w-16 h-16 rounded-full border-2 border-dashed border-primary/30 flex items-center justify-center animate-[spin_10s_linear_infinite]">
+            <span class="material-symbols-outlined text-primary/50 text-3xl">linked_camera</span>
           </div>
-          <span class="hold-lbl">Hold to confirm</span>
+          <p class="text-xs font-medium text-on-surface-variant/60">Click <strong class="text-primary">Start</strong> to activate webcam</p>
+        </div>
+        <div class="absolute top-3 left-3 hidden items-center gap-2 bg-red-500/80 px-2 py-1 rounded-md" id="camOverlayInfo">
+          <span class="w-2 h-2 bg-white rounded-full animate-pulse"></span>
+          <span class="text-[10px] font-bold text-white uppercase tracking-wider">Live</span>
+        </div>
+      </div>
+
+      <!-- Start/Stop Buttons -->
+      <div class="grid grid-cols-2 gap-3">
+        <button class="flex items-center justify-center gap-2 indigo-gradient text-on-primary py-3 rounded-lg font-bold text-xs uppercase tracking-widest active:scale-95 transition-transform" id="startCamBtn">
+          <span class="material-symbols-outlined text-lg">play_arrow</span>
+          Start
+        </button>
+        <button class="flex items-center justify-center gap-2 bg-surface-container-high text-on-surface-variant py-3 rounded-lg font-bold text-xs uppercase tracking-widest ghost-border hover:bg-surface-bright transition-colors opacity-50" id="stopCamBtn" disabled>
+          <span class="material-symbols-outlined text-lg">stop</span>
+          Stop
+        </button>
+      </div>
+
+      <!-- Hand Roles Info Banner -->
+      <div class="bg-primary/5 border border-primary/20 p-3 rounded-xl flex items-start gap-2.5">
+        <span class="material-symbols-outlined text-primary text-sm mt-0.5" style="font-variation-settings: 'FILL' 1;">info</span>
+        <div class="text-[10px] leading-relaxed text-on-surface-variant/80">
+          <span class="font-bold text-primary">Hand Roles Separation:</span> Use your physical <span class="font-bold text-white">Left Hand</span> for typing alphabet letters (A-Z) and your physical <span class="font-bold text-white">Right Hand</span> for dynamic gestures (WAIT, OK, NO) to avoid shape conflicts.
+        </div>
+      </div>
+
+      <!-- Detection Metrics -->
+      <div class="mt-auto space-y-4">
+        <div class="flex items-center justify-between bg-surface-container-low p-4 rounded-xl ghost-border">
+          <div class="space-y-1">
+            <span class="text-[10px] font-bold text-on-surface-variant/60 uppercase tracking-widest">Confidence</span>
+            <div class="text-xl font-bold text-primary" id="confPct">0%</div>
+          </div>
+          <div class="relative w-14 h-14">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+              <circle class="text-outline-variant/20" cx="50" cy="50" fill="transparent" r="42" stroke="currentColor" stroke-width="6"></circle>
+              <circle class="text-primary transition-all duration-300" id="confRing" cx="50" cy="50" fill="transparent" r="42" stroke="currentColor" stroke-dasharray="264" stroke-dashoffset="264" stroke-width="6" stroke-linecap="round"></circle>
+            </svg>
+          </div>
+          <div class="text-center">
+            <div class="w-14 h-14 bg-surface-container-high rounded-xl ghost-border flex items-center justify-center text-2xl font-black text-primary" id="detectedLetterBadge">—</div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex justify-between items-end">
+            <span class="text-[10px] font-bold text-on-surface-variant/60 uppercase tracking-widest">Hold to Confirm</span>
+            <span class="text-[10px] font-bold text-primary uppercase" id="holdStatus">Waiting</span>
+          </div>
+          <div class="h-1.5 w-full bg-outline-variant/20 rounded-full overflow-hidden">
+            <div class="h-full indigo-gradient transition-all duration-200" id="holdBar" style="width:0%"></div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ─── CENTER PANEL: Gesture + Sentence Builder ────────────────────── -->
-  <section class="panel panel-builder">
-    <!-- Current Letter Display -->
-    <div class="letter-spotlight">
-      <div class="letter-glow" id="letterGlow"></div>
-      <div class="letter-main" id="letterMain" aria-live="polite">—</div>
-      <div class="letter-sub">Detected Letter</div>
-    </div>
+  <!-- ─── CENTER COLUMN: Sentence Builder ──────────────────────────────── -->
+  <section class="flex-1 flex flex-col bg-surface overflow-y-auto">
+    <div class="p-8 max-w-4xl mx-auto w-full flex flex-col h-full">
 
-    <!-- Sentence Builder -->
-    <div class="builder-section">
-      <div class="builder-header">
-        <span class="panel-title">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
-            <polyline points="14,2 14,8 20,8"/>
-            <line x1="16" y1="13" x2="8" y2="13"/>
-            <line x1="16" y1="17" x2="8" y2="17"/>
-            <polyline points="10,9 9,9 8,9"/>
-          </svg>
-          Sentence Builder
-        </span>
-        <button class="btn btn-ghost btn-xs" id="clearBtn">Clear</button>
+      <!-- Detected Letter Display -->
+      <div class="flex flex-col items-center justify-center py-10 space-y-4">
+        <div class="relative">
+          <div class="absolute inset-0 bg-primary/20 blur-3xl rounded-full" id="letterGlow"></div>
+          <div class="relative w-36 h-36 bg-surface-container-high rounded-3xl ghost-border flex items-center justify-center text-7xl font-black text-primary" id="letterMain" aria-live="polite">
+            —
+          </div>
+        </div>
+        <span class="text-[11px] font-bold text-on-surface-variant/40 uppercase tracking-[0.3em]">Detected Letter</span>
       </div>
 
-      <!-- Sentence Display -->
-      <div class="sentence-display" id="sentenceDisplay" aria-live="polite">
-        <span class="sentence-placeholder">Your sentence will appear here...</span>
-      </div>
+      <!-- Sentence Builder -->
+      <div class="flex-1 flex flex-col gap-6">
+        <!-- Sentence Display -->
+        <div class="bg-surface-container-low rounded-2xl p-6 ghost-border min-h-[120px] relative">
+          <div class="absolute top-4 left-6 flex items-center gap-2">
+            <span class="w-1.5 h-1.5 bg-primary rounded-full"></span>
+            <span class="text-[10px] font-bold text-on-surface-variant/40 uppercase tracking-widest">Sentence Output</span>
+            <button class="ml-auto text-[10px] font-bold text-on-surface-variant/30 uppercase tracking-wider hover:text-primary transition-colors" id="clearBtn">Clear</button>
+          </div>
+          <p class="text-3xl font-light text-on-surface mt-6 leading-relaxed" id="sentenceDisplay">
+            <span class="text-on-surface-variant/30 text-lg">Your sentence will appear here...</span>
+          </p>
+          <div class="mt-4 flex items-center gap-2">
+            <span class="text-[10px] font-semibold text-primary/60 uppercase tracking-widest">Typing:</span>
+            <span class="text-sm font-medium text-on-surface-variant" id="currentWord">_</span>
+            <span class="w-0.5 h-4 bg-primary cursor-blink"></span>
+          </div>
+        </div>
 
-      <!-- Current word typing -->
-      <div class="current-word-display">
-        <span class="cwd-label">Typing:</span>
-        <span class="current-word" id="currentWord">_</span>
-      </div>
+        <!-- Word Suggestions -->
+        <div class="flex flex-wrap gap-2" id="suggestionsRow">
+          <!-- populated by JS -->
+        </div>
 
-      <!-- Word Suggestions -->
-      <div class="suggestions-row" id="suggestionsRow">
-        <!-- populated by JS -->
-      </div>
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-4 gap-3">
+          <button class="py-4 bg-surface-container-high rounded-xl ghost-border text-[10px] font-bold uppercase tracking-widest hover:bg-surface-bright transition-all active:scale-95" id="spaceBtn" title="Add Space [spacebar]">Space</button>
+          <button class="py-4 bg-surface-container-high rounded-xl ghost-border text-[10px] font-bold uppercase tracking-widest hover:bg-surface-bright transition-all active:scale-95" id="backspaceBtn" title="Backspace">Backspace</button>
+          <button class="py-4 bg-surface-container-high rounded-xl ghost-border text-[10px] font-bold uppercase tracking-widest hover:bg-surface-bright transition-all active:scale-95" id="autocorrectBtn" title="Autocorrect (TextBlob)">Correct</button>
+          <button class="py-4 bg-surface-container-high rounded-xl ghost-border text-[10px] font-bold uppercase tracking-widest hover:bg-surface-bright transition-all active:scale-95" id="addLetterBtn" title="Add detected letter">Add Letter</button>
+        </div>
 
-      <!-- Action Buttons -->
-      <div class="action-buttons">
-        <button class="key-btn key-space" id="spaceBtn" title="Add Space [spacebar]">
-          <span>SPACE</span>
-          <kbd>⎵</kbd>
-        </button>
-        <button class="key-btn key-back" id="backspaceBtn" title="Backspace [←]">
-          <span>⌫ BACK</span>
-          <kbd>←</kbd>
-        </button>
-        <button class="key-btn key-correct" id="autocorrectBtn" title="Autocorrect (TextBlob)">
-          <span>✦ CORRECT</span>
-        </button>
-        <button class="key-btn key-add" id="addLetterBtn" title="Add current detected letter">
-          <span>+ ADD</span>
+        <!-- Submit Button -->
+        <button class="w-full py-5 indigo-gradient rounded-2xl text-on-primary font-bold text-sm uppercase tracking-[0.2em] shadow-xl shadow-primary/20 hover:scale-[1.01] transition-transform active:scale-[0.98] flex items-center justify-center gap-3" id="submitBtn">
+          <span class="material-symbols-outlined text-lg" style="font-variation-settings:'FILL' 1">send</span>
+          Ask AI
         </button>
       </div>
-
-      <!-- Submit row -->
-      <button class="btn btn-primary btn-full" id="submitBtn">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22,2 15,22 11,13 2,9"/>
-        </svg>
-        Submit & Ask AI
-      </button>
     </div>
   </section>
 
-  <!-- ─── RIGHT PANEL: AI Chat ─────────────────────────────────────────── -->
-  <section class="panel panel-chat">
-    <div class="panel-header">
-      <span class="panel-title">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-        </svg>
-        AI Conversation
-      </span>
-      <button class="btn btn-ghost btn-xs" id="clearChatBtn">Clear</button>
-    </div>
-
-    <div class="chat-messages" id="chatMessages">
-      <div class="chat-welcome">
-        <div class="welcome-avatar">
-          <img src="https://upload.wikimedia.org/wikipedia/commons/4/4b/Asl_hello.gif" alt="SignVision Avatar saying Hello in ASL" class="avatar-gif">
+  <!-- ─── RIGHT COLUMN: AI Conversation ────────────────────────────────── -->
+  <section class="w-[420px] border-l border-outline-variant/15 flex flex-col bg-surface-container-lowest h-full min-h-0">
+    <div class="p-6 flex flex-col h-full min-h-0">
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+            <span class="material-symbols-outlined text-primary text-lg">auto_awesome</span>
+          </div>
+          <h2 class="text-sm font-semibold uppercase tracking-widest text-on-surface-variant">AI Conversation</h2>
         </div>
-        <h3>SignVision AI</h3>
-        <p>Sign your message, build your sentence below, then press <strong>Submit & Ask AI</strong>.</p>
+        <div class="flex gap-2">
+          <button class="p-2 hover:bg-surface-container-high rounded-lg transition-all text-on-surface-variant/60" id="clearChatBtn" title="Clear Chat">
+            <span class="material-symbols-outlined text-xl">delete_sweep</span>
+          </button>
+        </div>
       </div>
-    </div>
 
-    <!-- Typing indicator -->
-    <div class="typing-indicator hidden" id="typingIndicator">
-      <div class="typing-bubble">
-        <span></span><span></span><span></span>
+      <!-- Chat Messages -->
+      <div class="flex-1 overflow-y-auto space-y-6 px-1 no-scrollbar" id="chatMessages">
+        <div class="flex flex-col items-start gap-2 max-w-[85%]" id="chatWelcome">
+          <div class="bg-surface-container-low p-4 rounded-2xl rounded-bl-none ghost-border">
+            <p class="text-sm leading-relaxed text-on-surface-variant">
+              Hello! I'm <strong class="text-primary">SignVision AI</strong>. Sign your message, build your sentence, then press <strong>Submit &amp; Ask AI</strong> to chat with me.
+            </p>
+          </div>
+          <span class="text-[9px] font-bold text-on-surface-variant/30 uppercase tracking-widest px-1">SignVision AI</span>
+        </div>
       </div>
-      <span>AI is thinking...</span>
-    </div>
 
-    <!-- TTS controls -->
-    <div class="tts-row">
-      <button class="icon-btn tts-btn" id="ttsBtn" title="Read last response aloud" aria-label="Text to speech">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polygon points="11,5 6,9 2,9 2,15 6,15 11,19 11,5"/>
-          <path d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
-        </svg>
-        Speak Response
-      </button>
-      <span class="tts-hint">Web Speech API</span>
+      <!-- Typing Indicator -->
+      <div class="hidden items-center gap-3 px-4 py-3 mt-4" id="typingIndicator">
+        <div class="flex gap-1">
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+        </div>
+        <span class="text-[10px] font-bold text-on-surface-variant/40 uppercase tracking-wider">AI is thinking...</span>
+      </div>
+
+      <!-- TTS hint -->
+      <div class="mt-4 flex items-center justify-between text-[10px] text-on-surface-variant/30 uppercase tracking-wider font-bold">
+        <span>Web Speech API</span>
+        <span>Press Esc to stop</span>
+      </div>
     </div>
   </section>
 
 </main>
 
-<!-- ─── ASL REFERENCE BAR ───────────────────────────────────────────────────── -->
-<section class="asl-bar">
-  <div class="asl-bar-header">
-    <span>ASL Alphabet Reference</span>
-    <button class="btn btn-ghost btn-xs" id="toggleRefBtn">Hide</button>
+<!-- ─── BOTTOM BAR: ASL Alphabet Reference ─────────────────────────────── -->
+<div class="bg-surface-container-lowest py-3 px-8 border-t border-outline-variant/15">
+  <div class="flex items-center justify-between w-full">
+    <div class="flex items-center gap-6 overflow-x-auto no-scrollbar pb-1" id="refBarContents">
+      <span class="text-[10px] font-bold text-on-surface-variant/40 uppercase tracking-[0.2em] whitespace-nowrap">Alphabet</span>
+      <div class="flex gap-1.5" id="aslLetters">
+        <!-- Generated by JS -->
+      </div>
+      <div class="h-4 w-[1px] bg-outline-variant/20 mx-2"></div>
+      <span class="text-[10px] font-bold text-on-surface-variant/40 uppercase tracking-[0.2em] whitespace-nowrap">Dynamic Signs</span>
+      <div class="flex gap-1.5" id="aslWords">
+        <!-- Generated by JS -->
+      </div>
+    </div>
+    <button class="text-[10px] font-bold text-on-surface-variant/30 uppercase tracking-wider hover:text-primary transition-colors whitespace-nowrap ml-auto pl-4" id="toggleRefBtn">Hide</button>
   </div>
-  <div class="asl-letters" id="aslLetters">
-    <!-- Generated by JS -->
-  </div>
-</section>
+</div>
 
-<!-- ─── FOOTER ─────────────────────────────────────────────────────────────── -->
-<footer class="app-footer">
-  <span>SignVision © 2025 &nbsp;|&nbsp; Om Bhosale · Abhinav Surpurkar · Kshitij Gambhir · Nitin Mali</span>
-  <span class="footer-stack">Flask · MediaPipe · KNN · TextBlob · DeepSeek</span>
+<!-- ─── FOOTER ─────────────────────────────────────────────────────────── -->
+<footer class="bg-[#131318] text-[10px] uppercase tracking-widest font-semibold w-full py-3 border-t border-[#464554]/15">
+  <div class="flex justify-between items-center px-8 w-full">
+    <div class="flex items-center gap-6">
+      <div class="flex flex-col">
+        <span class="text-on-surface-variant/40 mb-0.5">Team</span>
+        <p class="text-[#e4e1e9]/60">Om Bhosale &bull; Abhinav Surpurkar &bull; Kshitij Gambhir &bull; Nitin Mali</p>
+      </div>
+      <div class="h-4 w-[1px] bg-outline-variant/20"></div>
+      <div class="flex flex-col">
+        <span class="text-on-surface-variant/40 mb-0.5">Stack</span>
+        <p class="text-[#e4e1e9]/60">Flask &bull; MediaPipe &bull; KNN &bull; TextBlob &bull; DeepSeek</p>
+      </div>
+    </div>
+    <p class="text-[#e4e1e9]/30">&copy; 2025 SignVision</p>
+  </div>
 </footer>
 
-<!-- ─── ASL MODAL GUIDE ────────────────────────────────────────────────────── -->
-<div class="modal-overlay hidden" id="aslModal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2>American Sign Language (ASL) Alphabet</h2>
-      <button class="icon-btn" id="closeModalBtn" title="Close">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
+<!-- ─── ASL MODAL ──────────────────────────────────────────────────────── -->
+<div class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 items-center justify-center" id="aslModal" style="display:none">
+  <div class="bg-surface-container-low rounded-2xl ghost-border max-w-2xl w-full mx-4 max-h-[80vh] overflow-y-auto">
+    <div class="flex items-center justify-between p-6 border-b border-outline-variant/15">
+      <h2 class="text-lg font-bold text-on-surface">ASL Alphabet Guide</h2>
+      <button class="p-2 hover:bg-surface-container-high rounded-lg transition-all text-on-surface-variant/60" id="closeModalBtn">
+        <span class="material-symbols-outlined">close</span>
       </button>
     </div>
-    <div class="modal-body">
-      <p>Use these hand shapes in front of your webcam to type letters.</p>
-      <div class="asl-chart-container">
-        <img src="https://upload.wikimedia.org/wikipedia/commons/d/d3/Asl_alphabet_gallaudet.png" alt="ASL Alphabet Chart" class="asl-chart-img">
+    <div class="p-6 space-y-6">
+      <div>
+        <h3 class="text-sm font-bold text-on-surface uppercase tracking-wider mb-2">ASL Alphabet Guide</h3>
+        <p class="text-xs text-on-surface-variant/50 mb-4">Use these hand shapes in front of your webcam to type letters.</p>
+        <img src="{{ url_for('static', filename='images/asl_alphabet.png') }}?v=1" alt="ASL Alphabet Chart" class="w-full rounded-xl mb-6" />
+      </div>
+
+      <div class="border-t border-outline-variant/15 pt-6">
+        <h3 class="text-sm font-bold text-on-surface uppercase tracking-wider mb-2">ASL Dynamic Gestures Guide</h3>
+        <p class="text-xs text-on-surface-variant/50 mb-4">Use these movement patterns with your physical right hand:</p>
+        <img src="{{ url_for('static', filename='images/asl_dynamic_gestures.png') }}?v=1" alt="ASL Dynamic Gestures Guide" class="w-full rounded-xl" />
+      </div>
+      
+      <!-- Custom Gestures Grid (e.g. for T & Y) -->
+      <div id="customGesturesSection" style="display:none;" class="border-t border-outline-variant/15 pt-6">
+        <h3 class="text-sm font-bold text-on-surface uppercase tracking-wider mb-2">Your Custom Hand Gestures</h3>
+        <p class="text-xs text-on-surface-variant/50 mb-4">These are actual captured photos of your hands used to train the current model:</p>
+        <div id="customGesturesGrid" class="grid grid-cols-4 gap-4">
+          <!-- Populated dynamically by JS -->
+        </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ─── TOAST NOTIFICATIONS ─────────────────────────────────────────────────── -->
-<div class="toast-container" id="toastContainer"></div>
+<!-- ─── TOAST CONTAINER ────────────────────────────────────────────────── -->
+<div class="fixed bottom-6 right-6 z-50 space-y-2" id="toastContainer"></div>
 
-<script src="/static/js/app.js"></script>
+<!-- ─── FEATURE 2: Emergency Quick Phrases Modal ──────────────────────── -->
+<div class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 items-center justify-center" id="quickPhrasesModal" style="display:none">
+  <div class="bg-surface-container-low rounded-2xl ghost-border w-full max-w-lg mx-4 max-h-[85vh] flex flex-col">
+    <!-- Header -->
+    <div class="flex items-center justify-between p-5 border-b border-outline-variant/15">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 bg-red-900/40 border border-red-500/40 rounded-lg flex items-center justify-center">
+          <span class="material-symbols-outlined text-red-400 text-lg" style="font-variation-settings:'FILL' 1">emergency</span>
+        </div>
+        <div>
+          <h2 class="text-sm font-bold text-on-surface">Emergency Quick Phrases</h2>
+          <p class="text-[10px] text-on-surface-variant/50">Tap any phrase — it will be sent to AI instantly</p>
+        </div>
+      </div>
+      <button onclick="document.getElementById('quickPhrasesModal').style.display='none'" class="p-2 hover:bg-surface-container-high rounded-lg transition-all text-on-surface-variant/60">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <!-- Phrases Grid -->
+    <div class="p-5 grid grid-cols-1 gap-2 overflow-y-auto no-scrollbar" id="quickPhrasesGrid">
+      <!-- Populated by JS buildQuickPhrases() -->
+    </div>
+    <!-- Footer note -->
+    <div class="px-5 pb-4 text-[10px] text-on-surface-variant/30 text-center">
+      Each phrase is sent to AI for a response
+    </div>
+  </div>
+</div>
+
+<!-- Floating Image Result Card Removed -->
+
+<script src="{{ url_for('static', filename='js/app.js') }}?v=3.0"></script>
 </body>
 </html>
